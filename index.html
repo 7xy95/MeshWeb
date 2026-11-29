@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Mesh Web v2.0.1</title>
+    <title>Mesh Web v2.0.2</title>
     <link rel="stylesheet" href="main.css">
     <style>
         input:focus {
@@ -83,6 +83,9 @@
 
             cursor: pointer;
         }
+        .tab:hover {
+            background-color: #353535;
+        }
         .tab.active {
             background-color: #3b3b3b;
         }
@@ -152,6 +155,11 @@
             position: absolute;
             left: 6px;
         }
+        #urlInput {
+            width: 50vw;
+            margin: 5px;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
@@ -162,7 +170,7 @@
     <div class="normalSearch">
         <button id="back" class="topArrow">←</button>
         <button id="forward" class="topArrow">→</button>
-        <input style="width: 50vw; margin: 5px" id="urlInput">
+        <input id="urlInput">
         <a id="domainInfo" onclick="updateInfo()">ⓘ</a>
         <div id="infoPopup" popover>
             <p id="popupInfoText"></p>

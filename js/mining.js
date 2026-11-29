@@ -5,6 +5,10 @@ let best = 0
 let domainTo = null
 let endpointTo = null
 let lastT = null
+let throttle = 0
+function setThrottle(t) {
+    throttle = t
+}
 async function mine(domain, endpoint) {
     domainTo = domain
     endpointTo = endpoint
@@ -26,7 +30,8 @@ async function mine(domain, endpoint) {
         }
 
         i += 50_000_000n
-        lastT = performance.now()-t
+        lastT = performance.now()-t + throttle
+        await sleep(throttle)
     }
 }
 function stopMining() {
@@ -42,3 +47,4 @@ function getData() {
 global.mine = mine
 global.stopMining = stopMining
 global.getData = getData
+global.setThrottle = setThrottle

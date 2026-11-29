@@ -433,7 +433,7 @@ async function runServer() {
     })
 
     let isSpecial = false
-    server.listen(isSpecial ? 8787 : 0, isSpecial ? "127.0.0.1" : "0.0.0.0", async () => {
+    server.listen(isSpecial ? 8787 : 0, "127.0.0.1", async () => {
         port = server.address().port
         if (isSpecial) {
             tunnelUrl = "https://node.meshcoin.org/"
@@ -448,7 +448,7 @@ async function runServer() {
             startTunnel()
         }
     })
-    function startTunnel(provider = "bore") {
+    function startTunnel(provider = process.platform === "win32" ? "cloudflared" : "bore") {
         let gotUrl = false
         let isChecking = false
         global.connected = false
@@ -583,7 +583,7 @@ async function checkTunnel() {
                 return
             }
         }
-        await global.sleep(2500)
+        await global.sleep(15000)
     }
 }
 

@@ -45,7 +45,7 @@ function reloadWindow() {
 }
 
 function createWindow() {
-    let win = new BrowserWindow({
+    win = new BrowserWindow({
         icon: path.join(__dirname, "assets", "icon.png"),
         webPreferences: {
             nodeIntegration: true,
@@ -54,6 +54,7 @@ function createWindow() {
             webviewTag: true
         }
     })
+    win.webContents.setVisualZoomLevelLimits(1, 5)
 
     win.maximize()
     win.loadFile("index.html")
@@ -75,6 +76,7 @@ function createWindow() {
     })
 
     win.webContents.on("did-attach-webview", (event, webContents) => {
+        webContents.setVisualZoomLevelLimits(1, 5)
         webContents.on("before-input-event", (event, input) => {
             if (BrowserWindow.getFocusedWindow() !== win) {return}
             if ((input.control || input.meta) && ["r", "w", "q", "t"].includes(input.key.toLowerCase())) {
@@ -86,7 +88,6 @@ function createWindow() {
             }
             win.webContents.send("shortcut", input)
         })
-
         webContents.setWindowOpenHandler(({ url }) => {
             win.webContents.send("new-tab-url", url)
             return { action: "deny" }
@@ -178,16 +179,24 @@ app.on("before-quit", async () => {
 })
 app.on("web-contents-created", (event, contents) => {
     contents.on("context-menu", (event, params) => {
-        if (!params.isEditable && !params.selectionText) {
-            let menu = Menu.buildFromTemplate([
+        let template
+
+        if (params.isEditable) {
+            template = [{role: "undo", enabled: params.editFlags.canUndo},
+                {role: "redo", enabled: params.editFlags.canRedo},
+                {type: "separator"},
                 {role: "cut", enabled: params.editFlags.canCut},
                 {role: "copy", enabled: params.editFlags.canCopy},
                 {role: "paste", enabled: params.editFlags.canPaste},
-                {type: "separator"},
-                {role: "selectAll", enabled: params.editFlags.canSelectAll},
-            ])
-            menu.popup()
+                {role: "selectAll", enabled: params.editFlags.canSelectAll}]
         }
+        else if (params.selectionText) {
+            template = [{role: "copy"}]
+        }
+        else {
+            template = [{role: "selectAll"}]
+        }
+        Menu.buildFromTemplate(template).popup()
     })
 })
 

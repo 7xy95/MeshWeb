@@ -75,6 +75,8 @@
         <p class="text" id="changeStatus" style="margin-bottom: 0; min-height: 1em"></p>
         <p class="text" id="domainInfo" style="margin-left: 64px; margin-top: 0"></p>
         <div id="domainSearch" class="webPage">
+            <label for="throttle">Throttle</label>
+            <input id="throttle" oninput="updateThrottle(this.value)" value="0">
             <button class="btn" id="mineBtn" onclick="toggleMining()" style="width: 150px">Start Mining</button>
             <button class="btn" id="newEndpointBtn" onclick="changeEndpoint()" style="width: 150px">Change Endpoint</button>
         </div>
@@ -86,19 +88,14 @@
 	let name = params.get("name") || ""
     if (name.includes("://")) {name = name.split("://")[1]}
     if (name.includes("/")) {name = name.split("/")[0]}
-    if (!name) {
-		document.getElementById("domainSearch").style.display = "none"
-    }
-	else {
-		if (!name.endsWith(".mesh")) {name += ".mesh"}
-		document.getElementById("specificDomain").value = name
-    }
+	if (!name.endsWith(".mesh") && name) {name += ".mesh"}
+    document.getElementById("specificDomain").value = name
 
     function run(code) {
         window.mesh.run(code)
     }
 	function getHashrate(hashrate, includeHashrate=true) {
-		let names = ["H", "KH", "MH", "GH", "TH", "PH", "EH", "ZH", "YN"]
+		let names = ["H", "KH", "MH", "GH", "TH", "PH", "EH", "ZH", "YH"]
         let i = 0
         while (hashrate > 1000) {
 			i++
@@ -124,6 +121,9 @@
         if (lastT === 0 || lastT === null) {lastT = 1}
         hashrate = Math.floor(1000/lastT * 50_000_000)
     }
+	function updateThrottle(amount) {
+		run(`global.setThrottle(${Math.min(Math.max(0, Number(amount) || 0), 1000)})`)
+    }
 
 	function normalise(domain) {
 		let normalised = ""
@@ -145,10 +145,16 @@
 		domain = domain.toLowerCase().replaceAll(" ", "")
 
 		domain = normalise(domain)
-        console.log(domain)
+		if (domain === ".mesh") {
+			name = ""
+			infoText.innerHTML = `
+                Domain: None<br>
+                Endpoint: None<br>
+                Difficulty: None<br>
+            `
+			return
+		}
 		if (editParams) {
-			document.getElementById("specificDomain").value = domain
-
 			let url = new URL(location.href)
 			url.searchParams.set("name", domain)
 			history.replaceState(null, "", url)
@@ -188,10 +194,10 @@
     }
 
 	let domainSearch = document.getElementById("specificDomain")
-	domainSearch.addEventListener("keydown", (event) => {
-		if (event.key === "Enter") {
-			setUrl(`mesh://domain?name=${domainSearch.value.trim()}`)
-		}
+	domainSearch.addEventListener("input", () => {
+		let domain = domainSearch.value.trim()
+
+		lookupDomain(domain, true)
 	})
 
 	function toggleMining() {
@@ -258,12 +264,10 @@
 		return `${normal.toFixed(2)}y`
     }
 
-	if (name) {
-        lookupDomain(name, true)
-		setInterval(async () => {
-			await lookupDomain(name)
-		}, 1000)
-    }
+	lookupDomain(name, true)
+    setInterval(async () => {
+        await lookupDomain(name)
+    }, 1000)
 
 	function hide(hide) {
 		if (hide) {
@@ -276,7 +280,7 @@
 		}
     }
 
-	document.getElementById("seed").addEventListener("keyup", async () => {
+	document.getElementById("seed").addEventListener("input", async () => {
 		let input = document.getElementById("seed").value.trim()
         let pubKey = await get(`global.getPubKey(${JSON.stringify(input)})`)
 		let currentKey = (await get('global.domains')).find(item => item[0] === name)[1]
