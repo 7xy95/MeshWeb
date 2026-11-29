@@ -15,8 +15,8 @@ Mesh Web can be downloaded from the [Releases](https://github.com/7xy95/MeshWeb/
 
 ## Protocol
 
-More information about the network and DNS system is available in the [protocol documentation](https://meshcoin.org/webDocs/).
+More information about the network and DNS system is available in the [protocol documentation](https://meshweb.org/docs/).
 
 ## License
 
-Mesh Web is licensed under the MIT License.
+Licensed under the MIT license. See [License](LICENSE) for details.
