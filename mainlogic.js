@@ -14,9 +14,11 @@ require("./js/mining.js")
 global.domains = []
 global.bookmarks = storage.getBookmarks()
 global.searchHistory = storage.getHistory()
-global.allNodes = storage.getPeers()
+global.allNodes = [...storage.getPeers()]
 global.privateKey = null
 global.publicKey = null
+
+global.initialNodes = ["https://node.meshweb.org/"]
 
 let win = null
 let appStarted = false

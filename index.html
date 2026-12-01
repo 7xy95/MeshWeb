@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Mesh Web v2.0.2</title>
+    <title>Mesh Web v2.1.0</title>
     <link rel="stylesheet" href="main.css">
     <style>
         input:focus {
@@ -678,7 +678,10 @@
         }
 		activeTab.mesh = isMeshUrl(url)
         activeTab.url = url
-
+        if (url.startsWith("file://")) {
+			page.src = url
+            return
+        }
         if (url.startsWith("mesh://")) {
             setMainPageUrl(url.slice(7))
             return
@@ -761,7 +764,6 @@
 			document.getElementById("connection").innerText = ""
         }
     }, 1500)
-
     setInterval(() => {
 		saveTabs()
     }, 5000)

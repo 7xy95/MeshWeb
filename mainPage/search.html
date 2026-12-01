@@ -106,7 +106,7 @@
 </div>
 </body>
 <script>
-    const VERSION = "v2.0.2"
+    const VERSION = "v2.1.0"
     document.getElementById("version").innerText = VERSION
 
     async function setUrl(url) {
@@ -200,12 +200,19 @@
 
     updateVersion()
 
+    function getVersionValue(version) {
+		let values = version.slice(1).split(".")
+        return values[0]*10000 + values[1]*100 + values[2]
+    }
+
     async function updateVersion() {
 		let response = await fetch("https://api.github.com/repos/7xy95/MeshWeb/releases/latest")
 		response = await response.json()
 		let version = response.tag_name
 		if (version.startsWith("v")) {
-			if (version !== VERSION) {
+			let newVersionValue = getVersionValue(version)
+			let currentVersionValue = getVersionValue(VERSION)
+			if (newVersionValue > currentVersionValue) {
                 let v = document.getElementById("version")
                 v.style.color = "dodgerblue"
                 v.style.textDecoration = "underline"

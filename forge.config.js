@@ -1,8 +1,9 @@
+
 const path = require("path");
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { FuseV1Options, FuseVersion } = require("@electron/fuses");
-const { execFileSync } = require("node:child_process")
-const fs = require("fs")
+const { execFileSync } = require("node:child_process");
+const fs = require("fs");
 
 module.exports = {
   packagerConfig: {
@@ -15,7 +16,27 @@ module.exports = {
     icon: path.resolve(__dirname, "assets", "icon"),
     extraResource: [
       "bin"
-    ]
+    ],
+    extendInfo: {
+      CFBundleURLTypes: [
+        {
+          CFBundleURLName: "Web URLs",
+          CFBundleURLSchemes: ["http", "https"],
+          CFBundleTypeRole: "Viewer"
+        }
+      ],
+      CFBundleDocumentTypes: [
+        {
+          CFBundleTypeName: "HTML Document",
+          CFBundleTypeRole: "Viewer",
+          LSHandlerRank: "Alternate",
+          LSItemContentTypes: [
+            "public.html",
+            "public.xhtml"
+          ]
+        }
+      ]
+    }
   },
   rebuildConfig: {},
   makers: [
@@ -37,7 +58,7 @@ module.exports = {
   ],
   hooks: {
     postPackage: async (forgeConfig, options) => {
-      if (process.platform !== "darwin") return
+      if (process.platform !== "darwin") return;
 
       for (let outputPath of options.outputPaths) {
         let helperPath = path.join(
@@ -51,13 +72,13 @@ module.exports = {
             "prebuilds",
             process.arch === "arm64" ? "darwin-arm64" : "darwin-x64",
             "spawn-helper"
-        )
+        );
 
         if (fs.existsSync(helperPath)) {
-          fs.chmodSync(helperPath, 0o755)
+          fs.chmodSync(helperPath, 0o755);
         }
 
-        let appPath = path.join(outputPath, "Mesh Web.app")
+        let appPath = path.join(outputPath, "Mesh Web.app");
 
         execFileSync("codesign", [
           "--force",
@@ -67,7 +88,7 @@ module.exports = {
           appPath
         ], {
           stdio: "inherit"
-        })
+        });
       }
     }
   }

@@ -2,7 +2,7 @@ const http = require("node:http")
 const { spawn } = require("node:child_process")
 const { app, net } = require("electron")
 const path = require("path")
-const { sync } = require("./sync")
+const direct = require("./direct.js")
 
 let server = null
 let port = null
@@ -10,21 +10,21 @@ let tunnelProcess = null
 let tunnelUrl = null
 global.connected = false
 
-async function updateURL() {
-    try {
-        let html = await (await fetch("https://meshcoin.org/webNode")).text()
-        const match = html.match(/https?:\/\/[^<\s]+/)
-        if (!match) {
-            throw new Error("No URL found")
+async function get(nodeUrl, request, timeout=3, giveStatus=false) {
+    if (typeof nodeUrl !== "string") {return null}
+    if (nodeUrl.startsWith("quic://")) {
+        try {
+            let response = await direct.request(nodeUrl + request, "GET", null, timeout)
+            if (!response.ok) {
+                return giveStatus ? response.status : null
+            }
+            return await response.json()
         }
-        let url = match[0].replace(/\/$/, "") + "/"
-        if (!global.allNodes.includes(url) && url !== tunnelUrl) {
-            global.allNodes.push(url)
+        catch {
+            return null
         }
     }
-    catch (error) {console.log(error)}
-}
-async function get(nodeUrl, request, timeout=3, giveStatus=false) {
+
     let controller = new AbortController()
     let timer = setTimeout(() => controller.abort(), timeout*1000)
     try {
@@ -51,6 +51,18 @@ async function get(nodeUrl, request, timeout=3, giveStatus=false) {
         clearTimeout(timer)
     }
 }
+async function post(nodeUrl, request, data) {
+    if (nodeUrl.startsWith("quic://")) {
+        return direct.request(nodeUrl + request, "POST", data)
+    }
+    return fetch(nodeUrl + request, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
+    })
+}
 
 async function getNodes() {
     async function g(node) {
@@ -66,7 +78,7 @@ async function getNodes() {
         }
         catch (error) {return false}
     }
-    if (global.allNodes.length === 0) {global.allNodes = ["https://node.meshcoin.org/"]}
+    if (global.allNodes.length === 0) {global.allNodes = [...global.initialNodes]}
     for (let i = 0; i<3; i++) {
         await g(global.allNodes[Math.floor(Math.random()*(global.allNodes.length))])
     }
@@ -75,13 +87,9 @@ async function shareUrl() {
     for (let i = 0; i<5; i++) {
         let randNode = global.allNodes[Math.floor(Math.random()*(global.allNodes.length))]
         if (randNode === undefined) {console.log("no nodes"); continue}
-        void fetch(randNode + "node", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                node: tunnelUrl
-            })
-        }).catch(error => {console.log(error)})
+        void post(randNode, "node", {
+            node: tunnelUrl
+        }).catch(console.log)
     }
 }
 async function checkUrl() {
@@ -96,14 +104,9 @@ async function broadcastDomain(domain, n=15) {
         .sort(() => Math.random() - 0.5)
         .slice(0, n)
     for (let node of randN) {
-        void fetch(node + "domain", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                domain: domain,
-                node: tunnelUrl
-            })
-        }).catch(error => {console.log(error)})
+        void post(node, "domain", {
+            domain: domain
+        }).catch(console.log)
     }
 }
 async function broadcastNode(nodeUrl) {
@@ -111,13 +114,9 @@ async function broadcastNode(nodeUrl) {
         .sort(() => Math.random() - 0.5)
         .slice(0, 15)
     for (let node of randN) {
-        void fetch(node + "node", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                node: nodeUrl
-            })
-        }).catch(error => {console.log(error)})
+        void post(node, "node", {
+            node: nodeUrl
+        }).catch(console.log)
     }
 }
 
@@ -145,6 +144,7 @@ function getTunnelPath(name="tunnel") {
     }
 }
 
+let lastContact = 0
 async function runServer() {
     let requests = new Map()
     function readBody(req, maxSize) {
@@ -177,7 +177,11 @@ async function runServer() {
         res.end(JSON.stringify(data))
     }
     function rateLimit(req) {
-        let ip = req.headers["cf-connecting-ip"] || req.socket.remoteAddress
+        let ip = req.httpVersion === "3.0"
+            ? req.socket?.remoteAddress || req.connection?.remoteAddress
+            : req.headers["cf-connecting-ip"] || req.socket?.remoteAddress
+
+        ip ||= "unknown"
         let now = Date.now()
         let entry = requests.get(ip)
         if (!entry || now - entry.start > 1000) {
@@ -188,9 +192,7 @@ async function runServer() {
     }
     if (server) {return}
 
-    server = http.createServer({
-        maxHeaderSize: 2048
-    }, async (req, res) => {
+    async function requestHandler(req, res) {
         try {
             let version = 1
             if (req.url.startsWith("/v2/")) {
@@ -204,6 +206,10 @@ async function runServer() {
                 })
                 return
             }
+            if (req.httpVersion === "3.0") {
+                lastContact = Date.now()
+            }
+
             function manageChars(req) {
                 let u = new URL(req.url, "http://localhost")
                 let chars = JSON.parse(u.searchParams.get("chars"))
@@ -403,7 +409,7 @@ async function runServer() {
                 if (data === "return") {return}
                 try {
                     let url = new URL(data.node)
-                    if (url.protocol !== "https:") {return}
+                    if (url.protocol !== "https:" && url.protocol !== "quic:") {return}
                 }
                 catch (error) {return}
 
@@ -430,13 +436,47 @@ async function runServer() {
                 error: error
             })
         }
-    })
+    }
+
+    server = http.createServer({
+        maxHeaderSize: 2048
+    }, requestHandler)
+
+    async function startConnection() {
+        lastContact = Date.now()
+        try {
+            tunnelUrl = await direct.start(requestHandler)
+            global.tunnelUrl = tunnelUrl
+            console.log(`URL! Can you find it?: ${tunnelUrl}`)
+
+            await getNodes()
+            await checkAllNodes(true)
+            await shareUrl()
+            void require("./sync.js").sync()
+            global.connected = true
+            void checkTunnel(async () => {
+                await direct.stop()
+
+                tunnelUrl = null
+                global.tunnelUrl = null
+
+                startTunnel()
+            })
+        }
+        catch (error) {
+            console.log(`It is very sad, but direct connection failed: ${error}`)
+            await direct.stop().catch(console.error)
+            tunnelUrl = null
+            global.tunnelUrl = null
+            startTunnel()
+        }
+    }
 
     let isSpecial = false
     server.listen(isSpecial ? 8787 : 0, "127.0.0.1", async () => {
         port = server.address().port
         if (isSpecial) {
-            tunnelUrl = "https://node.meshcoin.org/"
+            tunnelUrl = "https://node.meshweb.org/"
             global.tunnelUrl = tunnelUrl
             await getNodes()
             await checkAllNodes(true)
@@ -445,7 +485,7 @@ async function runServer() {
             void require("./sync.js").sync()
         }
         else {
-            startTunnel()
+            void startConnection()
         }
     })
     function startTunnel(provider = process.platform === "win32" ? "cloudflared" : "bore") {
@@ -472,19 +512,22 @@ async function runServer() {
                 console.log(`tunnel url: ${tunnelUrl}`)
                 gotUrl = true
                 clearTimeout(tunnelTimeout)
-                await updateURL()
                 await getNodes()
                 await checkAllNodes(true)
                 void require("./sync.js").sync()
                 if (provider === "bore") {
-                    void checkTunnel()
+                    void checkTunnel(() => {
+                        tunnelProcess?.kill()
+                    })
                     await shareUrl()
                     global.connected = true
                 }
                 if (provider === "cloudflared" && !isChecking) {
                     isChecking = true
                     await sleep(20_000)
-                    void checkTunnel()
+                    void checkTunnel(() => {
+                        tunnelProcess?.kill()
+                    })
                     void shareUrl()
                     global.connected = true
                 }
@@ -501,7 +544,7 @@ async function runServer() {
             global.tunnelUrl = null
 
             setTimeout(() => {
-                startTunnel(process.platform === "win32" ? "cloudflared" : provider === "cloudflared" ? "bore" : "cloudflared")
+                void startConnection()
             }, 5000)
         }
         if (provider === "cloudflared") {
@@ -553,20 +596,40 @@ async function runServer() {
     }
 }
 
-let stopChecking = false
-async function checkTunnel() {
-    let currentProcess = tunnelProcess
+async function checkTunnel(onFail) {
+    let currentUrl = tunnelUrl
     let fails = 0
-    while (currentProcess === tunnelProcess) {
+    while (currentUrl === tunnelUrl && currentUrl) {
+        console.log(Date.now() - lastContact)
         try {
-            let response = await net.fetch(tunnelUrl + "online", {
-                signal: AbortSignal.timeout(5000)
-            })
-            if (!response.ok) {
+            let response
+            if (currentUrl.startsWith("quic://")) {
+                // await get(currentUrl, "online", 5)
+                if (global.allNodes.length < 1) {
+                    lastContact = Date.now()
+                    await sleep(5000)
+                    continue
+                }
+                if (Date.now() - lastContact >= 75000) {
+                    global.connected = false
+                    await onFail()
+                    return
+                }
+
+                await sleep(5000)
+                continue
+            }
+            else {
+                response = await get(currentUrl, "online", 5)
+            }
+            if (!response?.ok) {
                 fails++
+                console.log(response)
                 if (fails >= 3) {
                     console.log(`Tunnel restarted, ${tunnelUrl}`)
-                    currentProcess.kill()
+                    if (currentUrl !== tunnelUrl) return
+                    global.connected = false
+                    await onFail()
                     return
                 }
             }
@@ -579,11 +642,13 @@ async function checkTunnel() {
             fails++
             if (fails >= 3) {
                 console.log(`Tunnel restarted, ${tunnelUrl}`)
-                currentProcess.kill()
+                if (currentUrl !== tunnelUrl) return
+                global.connected = false
+                await onFail()
                 return
             }
         }
-        await global.sleep(15000)
+        await sleep(15000)
     }
 }
 
@@ -649,6 +714,5 @@ module.exports = {
     get,
     getPort,
     getNodes,
-    tunnelUrl,
     broadcastDomain
 }

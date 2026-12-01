@@ -1,6 +1,6 @@
 {
   "name": "meshWeb",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "",
   "main": "main.js",
   "repository": {
@@ -23,9 +23,12 @@
     "electron": "^41.4.0"
   },
   "dependencies": {
+    "@msimerson/stun": "^3.2.1",
     "@noble/curves": "^2.0.1",
     "electron-squirrel-startup": "^1.0.1",
     "node-pty": "^1.1.0",
+    "quico": "^0.10.2",
+    "selfsigned": "^5.5.0",
     "systeminformation": "^5.33.1",
     "update-electron-app": "^3.1.2"
   }

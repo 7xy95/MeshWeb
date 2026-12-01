@@ -52,12 +52,12 @@ function saveBookmarks() {
 function getPeers() {
 	try {
 		if (!fs.existsSync(peers)) {
-			fs.writeFileSync(peers, JSON.stringify(["https://node.meshcoin.org/"]))
+			fs.writeFileSync(peers, JSON.stringify(global.initialNodes))
 		}
 		return JSON.parse(fs.readFileSync(peers, "utf-8"))
 	}
 	catch {
-		return ["https://node.meshcoin.org/"]
+		return global.initialNodes
 	}
 }
 function savePeers() {

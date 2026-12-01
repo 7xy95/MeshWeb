@@ -3,6 +3,7 @@ const { app, BrowserWindow, powerMonitor, globalShortcut,
 const path = require("path")
 const fs = require("fs")
 const http = require("node:http")
+const { pathToFileURL } = require("node:url")
 const { spawn } = require("node:child_process")
 
 app.commandLine.appendSwitch("password-store", "basic")
@@ -27,6 +28,32 @@ nativeTheme.themeSource = "dark"
 
 let win = null
 let reloading = false
+let pendingUrl = null
+
+function openUrl(url) {
+    if (!win || win.isDestroyed()) {
+        pendingUrl = url
+        if (app.isReady()) {
+            createWindow()
+        }
+        return
+    }
+    if (win.webContents.isLoading()) {
+        pendingUrl = url
+        return
+    }
+    win.webContents.send("new-tab-url", url)
+    win.show()
+    win.focus()
+}
+app.on("open-url", (event, url) => {
+    event.preventDefault()
+    openUrl(url)
+})
+app.on("open-file", (event, filePath) => {
+    event.preventDefault()
+    openUrl(require("node:url").pathToFileURL(filePath).href)
+})
 
 function reloadWindow() {
     if (reloading) return
@@ -62,6 +89,12 @@ function createWindow() {
     win.webContents.on("did-finish-load", () => {
         main.startApp(win)
         main.attachWindow(win)
+        if (pendingUrl) {
+            win.webContents.send("new-tab-url", pendingUrl)
+            pendingUrl = null
+            win.show()
+            win.focus()
+        }
     })
 
     win.webContents.on("render-process-gone", () => {
@@ -151,7 +184,6 @@ app.whenReady().then(async () => {
 
     createWindow()
 })
-
 app.on("activate", () => {
     if (!win || win.isDestroyed()) {
         createWindow()
