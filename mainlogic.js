@@ -11,14 +11,14 @@ require("./js/utils.js")
 require("./js/new.js")
 require("./js/mining.js")
 
+global.initialNodes = ["https://node.meshweb.org/"]
+
 global.domains = []
 global.bookmarks = storage.getBookmarks()
 global.searchHistory = storage.getHistory()
 global.allNodes = [...storage.getPeers()]
 global.privateKey = null
 global.publicKey = null
-
-global.initialNodes = ["https://node.meshweb.org/"]
 
 let win = null
 let appStarted = false

@@ -233,7 +233,9 @@ app.on("web-contents-created", (event, contents) => {
 })
 
 powerMonitor.on("resume", async () => {
+    network.updateLastContact()
     await global.sleep(10000)
+    network.updateLastContact()
     await network.getNodes()
     await sync.sync()
 })

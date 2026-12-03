@@ -145,6 +145,7 @@ function getTunnelPath(name="tunnel") {
 }
 
 let lastContact = 0
+let udpWorks = false
 async function runServer() {
     let requests = new Map()
     function readBody(req, maxSize) {
@@ -460,6 +461,12 @@ async function runServer() {
                 tunnelUrl = null
                 global.tunnelUrl = null
 
+                if (udpWorks) {
+                    udpWorks = false
+                    console.log("udp works, so trying udp again")
+                    void startConnection()
+                    return
+                }
                 startTunnel()
             })
         }
@@ -599,6 +606,7 @@ async function runServer() {
 async function checkTunnel(onFail) {
     let currentUrl = tunnelUrl
     let fails = 0
+    let initial = Date.now()
     while (currentUrl === tunnelUrl && currentUrl) {
         console.log(Date.now() - lastContact)
         try {
@@ -614,6 +622,9 @@ async function checkTunnel(onFail) {
                     global.connected = false
                     await onFail()
                     return
+                }
+                if (Date.now() - initial > 100000) {
+                    udpWorks = true
                 }
 
                 await sleep(5000)
@@ -708,11 +719,16 @@ function getPort() {
     return port
 }
 
+function updateLastContact() {
+    lastContact = Date.now()
+}
+
 module.exports = {
     runServer,
     checkAllNodes,
     get,
     getPort,
     getNodes,
-    broadcastDomain
+    broadcastDomain,
+    updateLastContact
 }

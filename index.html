@@ -525,11 +525,17 @@
         }
 		let addSyncTab = true
 		for (let url of savedTabs) {
+			console.log(url)
+            if (url.endsWith("/mainPage/sync.html")) {addSyncTab = false}
+
+			if (url.endsWith("/mainPage/search.html") || url.endsWith("/mainPage/sync.html")) {continue}
 			await newTab(url)
-            if (url === "mesh://sync") {addSyncTab = false}
         }
 		if (addSyncTab) {
 			await newTab("mesh://sync")
+        }
+		else {
+			await newTab()
         }
     }
 
