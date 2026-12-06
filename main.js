@@ -84,10 +84,16 @@ function createWindow() {
     win.webContents.setVisualZoomLevelLimits(1, 5)
 
     win.maximize()
-    win.loadFile("index.html")
+    win.loadFile("index.html", {
+        query: {
+            restoreTabs: String(
+                BrowserWindow.getAllWindows().length === 1 &&
+                global.settings.restoreTabsAfterRestart
+            )
+        }
+    })
 
     win.webContents.on("did-finish-load", () => {
-        main.startApp(win)
         main.attachWindow(win)
         if (pendingUrl) {
             win.webContents.send("new-tab-url", pendingUrl)
@@ -128,7 +134,7 @@ function createWindow() {
     })
 
     win.webContents.on("before-input-event", (event, input) => {
-        if (input.control || input.meta && ["r", "w"].includes(input.key.toLowerCase())) {
+        if (input.control || input.meta && ["r", "w", "q"].includes(input.key.toLowerCase())) {
             event.preventDefault()
         }
         win.webContents.send("shortcut", input)
@@ -183,6 +189,7 @@ app.whenReady().then(async () => {
     })
 
     createWindow()
+    void main.startApp(win)
 })
 app.on("activate", () => {
     if (!win || win.isDestroyed()) {

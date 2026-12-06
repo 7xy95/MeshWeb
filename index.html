@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Mesh Web v2.1.0</title>
+    <title>Mesh Web v2.1.2</title>
     <link rel="stylesheet" href="main.css">
     <style>
         input:focus {
@@ -183,91 +183,20 @@
     <p id="connection"></p>
 </div>
 <div id="pages"></div>
-<script>
-    const { ipcRenderer } = require("electron")
-    ipcRenderer.on("ui:set", (event, data) => {
-        let e = document.getElementById(data.id)
-        if (!e) {return}
-        e[data.property] = data.value
-    })
-    ipcRenderer.on("ui:style", (event, data) => {
-        let e = document.getElementById(data.id)
-        if (!e) {return}
-        e.style[data.property] = data.value
-    })
-    ipcRenderer.on("ui:call", (event, data) => {
-        let fn = window[data.functionName]
-        if (typeof fn !== "function") {
-            console.log("function not known: " + data.functionName)
-            return
-        }
-        fn(...data.args)
-    })
-    ipcRenderer.on("new-tab-url", (event, url) => {
-		newTab(url)
-    })
-    ipcRenderer.on("shortcut", (event, input) => {
-		if (input.type !== "keyDown" || input.isAutoRepeat) {return}
-        if (!(input.control || input.meta)) {return}
-		let key = input.key.toLowerCase()
-	    if (key === "t" && input.shift) {
-			newTab(closed[closed.length-1])
-			closed.pop()
-		}
-        else if (key === "t") {
-			window.focus()
-			newTab()
-        }
-		else if (key === "w") {
-			deleteTab(activeTab)
-		}
-		else if (key === "r") {
-			page.reload()
-		}
-		else if (key === "l") {
-			urlInput.focus()
-            urlInput.select()
-		}
-		else if (key === "d") {
-			newTab(activeTab.url)
-        }
-		else if (key >= "1" && key <= "8") {
-			let i = Number(key)-1
-            if (tabs[i]) {
-				window.focus()
-				selectTab(tabs[i])
-			}
-        }
-		else if (key === "9") {
-			window.focus()
-			selectTab(tabs[tabs.length-1])
-        }
-    })
-    function run(code) {
-        ipcRenderer.send("main:run", code)
-    }
-    async function get(code) {
-        return await ipcRenderer.invoke("main:get", code)
-    }
-	async function getSettings() {
-		return await get('global.settings')
-	}
-	async function isOnlyWindow() {
-		return await get("require('electron').BrowserWindow.getAllWindows().length === 1")
-    }
-	async function getBookmarks() {
-		return await get('global.bookmarks')
-    }
-	function closeWindow() {
-		run("require('electron').BrowserWindow.getFocusedWindow()?.close()")
-	}
 
-    window.addEventListener("error", (error) => {
-        console.log(error)
-    })
-    window.addEventListener("unhandledrejection", (error) => {
-        console.log(error)
-    })
+<script src="renderer/ipc.js"></script>
+<script src="renderer/tabs.js"></script>
+<script src="renderer/navigation.js"></script>
+<script src="renderer/shortcuts.js"></script>
+<script src="renderer/bookmarks.js"></script>
+
+<script>
+	let tabs = []
+	let activeTab = null
+	let urlInput = document.getElementById("urlInput")
+	let page = null
+	let draggedTab = null
+	let closed = []
 
     let infoButton = document.getElementById("domainInfo")
     let infoPopup = document.getElementById("infoPopup")
@@ -282,308 +211,17 @@
 		))}px`
 		infoPopup.style.top = `${infoButton.getBoundingClientRect().bottom+8}px`
 	})
-    function updateInfo() {
-		if (activeTab.webview.src.startsWith("file://")) {
-			document.getElementById("popupInfoText").innerHTML = `Internal page`
-            return
-        }
-		document.getElementById("popupInfoText").innerHTML = `
-            ${activeTab.useTor ? "Connected using Tor": "Normal connection"}<br>
-            ${activeTab.mesh ? `
-            <a class="link" onclick="parseUrlInput('mesh://domain?name=${encodeURIComponent(activeTab.meshDomain.split('://')[1])}')">View Registration</a><br>
-            ${activeTab.meshDomain}<br>
-            →${activeTab.webview.src}
-            `:""}
-        `
-    }
-
-    let tabs = []
-    let activeTab = null
-	let urlInput = document.getElementById("urlInput")
-	let page = null
-    let draggedTab = null
-    let closed = []
-
-    async function newTab(url = "mesh://search", useTor = false) {
-		let webview = document.createElement("webview")
-        webview.className = "page"
-        webview.setAttribute("preload", "./webview.js")
-		webview.setAttribute("allowpopups", "")
-        webview.setAttribute("webpreferences", "disableDialogs=no")
-        if (useTor) {webview.setAttribute("partition", "tor")}
-        document.getElementById("pages").appendChild(webview)
-
-        let icon = document.createElement("img")
-        icon.className = "tabIcon"
-        let tabIcon = document.createElement("div")
-        tabIcon.className = "tab"
-        tabIcon.draggable = true
-        let title = document.createElement("p")
-        title.innerText = "New Tab"
-        let closeBtn = document.createElement("button")
-		closeBtn.className = "tabBtn"
-		closeBtn.innerText = "×"
-
-        tabIcon.appendChild(icon)
-        tabIcon.appendChild(title)
-        tabIcon.appendChild(closeBtn)
-
-		document.getElementById("tabIcons").insertBefore(tabIcon, document.getElementById("newTabBtn"))
-
-        let tab = {webview, tabIcon, title, "mesh": false, "url": url, useTor}
-
-		tabIcon.addEventListener("click", () => {
-			selectTab(tab)
-		})
-        tabIcon.addEventListener("dragstart", () => {
-			draggedTab = tab
-			selectTab(draggedTab)
-        })
-        tabIcon.addEventListener("dragover", (event) => {
-			event.preventDefault()
-            event.clientY = 32
-        })
-        tabIcon.addEventListener("drop", (event) => {
-			event.preventDefault()
-
-            if (!draggedTab || draggedTab === tab) {return}
-
-			let from = tabs.indexOf(draggedTab)
-            let to = tabs.indexOf(tab)
-
-            tabs.splice(from, 1)
-            tabs.splice(to, 0, draggedTab)
-            for (let t of tabs) {
-				document.getElementById("tabIcons").insertBefore(t.tabIcon, document.getElementById("newTabBtn"))
-            }
-        })
-        tabIcon.addEventListener("dragend", () => {
-			draggedTab = null
-        })
-
-		closeBtn.addEventListener("click", event => {
-			event.stopPropagation()
-			deleteTab(tab)
-		})
-
-        webview.addEventListener("page-favicon-updated", async event => {
-			if (!event.favicons.length ) {return}
-			let faviconUrl = event.favicons[0]
-            if (tab.useTor) {
-				icon.src = await webview.executeJavaScript(`
-                (async () => {
-                    const response = await fetch(${JSON.stringify(faviconUrl)})
-                    const blob = await response.blob()
-
-                    return await new Promise((resolve, reject) => {
-                        const reader = new FileReader()
-                        reader.onload = () => resolve(reader.result)
-                        reader.onerror = reject
-                        reader.readAsDataURL(blob)
-                    })
-                })()`)
-            }
-			else {
-				icon.src = faviconUrl
-            }
-        })
-		webview.addEventListener("page-title-updated", event => {
-			title.innerText = event.title || "New Tab"
-		})
-		webview.addEventListener("did-navigate", async (event) => {
-			if (!tab.mesh) {tab.url = event.url}
-			if (tab !== activeTab) { return }
-			await updateUrl(event.url)
-
-            let historyUrl = activeTab.mesh ? urlInput.value : event.url
-			if (event.url !== "" && !event.url.startsWith("file://")) {
-				run(`require("./js/storage.js").addHistory(${JSON.stringify(historyUrl)})`)
-			}
-		})
-		webview.addEventListener("ipc-message", event => {
-			if (tab !== activeTab) { return }
-			if (event.channel === "ui:setUrl") {
-				parseUrlInput(event.args[0])
-			}
-		})
-		webview.addEventListener("did-navigate-in-page", (event) => {
-			if (!tab.mesh) {tab.url = event.url}
-			if (tab !== activeTab) {return}
-			if (!event.isMainFrame) {return}
-			updateUrl(event.url)
-		})
-        webview.addEventListener("will-navigate", (event) => {
-			if (isMeshUrl(event.url)) {
-				event.preventDefault()
-                parseUrlInput(event.url)
-                return
-            }
-			const currentHost = new URL(webview.getURL()).hostname
-			const nextHost = new URL(event.url).hostname
-			if (currentHost !== nextHost) {
-				tab.mesh = false
-                tab.meshDomain = null
-                tab.url = event.url
-            }
-        })
-        webview.addEventListener("did-fail-load", (event) => {
-			if (!event.isMainFrame || event.errorCode === -3) {return}
-			if (tab !== activeTab) {return}
-			setMainPageUrl(`error?name=${encodeURIComponent(event.validatedURL)}&reason=${encodeURIComponent(event.errorDescription)}`)
-        })
-		webview.addEventListener("did-start-loading", () => {
-			icon.classList.add("loading")
-		})
-		webview.addEventListener("did-stop-loading", () => {
-			icon.classList.remove("loading")
-		})
-		webview.addEventListener("focus", () => {
-			infoPopup.hidePopover()
-		})
-
-        tabs.push(tab)
-        selectTab(tab)
-
-		urlInput.value = url
-		await parseUrlInput(url)
-
-        webview.addEventListener("dom-ready", async () => {
-			if (activeTab === tab) {
-				tab.webview.focus()
-            }
-
-			void webview.executeJavaScript(`
-                window.prompt = function(message, defaultValue = "") {
-                    if (defaultValue !== "") {
-                        return defaultValue
-                    }
-                    return null
-                }
-                true
-            `)
-
-			let wantsDark = await webview.executeJavaScript(`
-                (() => {
-                    let style = getComputedStyle(document.documentElement)
-                    let meta = document.querySelector('meta[name="color-scheme"]')
-
-                    return style.colorScheme.includes("dark") ||
-                           meta?.content.includes("dark") ||
-                           false
-                })()`)
-            if (wantsDark) {
-				void webview.insertCSS(`html, body {background-color: #0d1116;}`)
-            }
-			else {
-				void webview.insertCSS(`html, body {background-color: white;}`)
-            }
-        })
-    }
-	function selectTab(tab) {
-		activeTab = tab
-        activeTab.webview.focus()
-
-        for (let t of tabs) {
-			t.webview.style.display = t === tab ? "flex" : "none"
-            t.tabIcon.classList.toggle("active", t === tab)
-        }
-
-		page = tab.webview
-        updateUrl(page.src)
-    }
-	async function deleteTab(tab) {
-		closed.push(tab.url)
-		let index = tabs.indexOf(tab)
-        if (index === -1) {return}
-
-		let wasActive = tab === activeTab
-        tab.webview.remove()
-        tab.tabIcon.remove()
-        tabs.splice(index, 1)
-
-        if (tabs.length === 0) {
-			if (await isOnlyWindow()) {void newTab()}
-			else {closeWindow()}
-            return
-		}
-
-		if (wasActive) {
-			selectTab(tabs[Math.min(index, tabs.length-1)])
-        }
-    }
-
-	function saveTabs() {
-		let savedTabs = tabs.map(tab => {return tab.url})
-
-        localStorage.setItem("tabs", JSON.stringify(savedTabs))
-    }
-	async function loadTabs() {
-		let savedTabs = JSON.parse(localStorage.getItem("tabs") || "[]")
-        if (savedTabs.length === 0) {
-			void newTab()
-            return
-        }
-		let addSyncTab = true
-		for (let url of savedTabs) {
-			console.log(url)
-            if (url.endsWith("/mainPage/sync.html")) {addSyncTab = false}
-
-			if (url.endsWith("/mainPage/search.html") || url.endsWith("/mainPage/sync.html")) {continue}
-			await newTab(url)
-        }
-		if (addSyncTab) {
-			await newTab("mesh://sync")
-        }
-		else {
-			await newTab()
-        }
-    }
-
-	async function addBookmark() {
-        let bookmarks = await getBookmarks()
-        console.log(bookmarks)
-        bookmarks[urlInput.value] = activeTab.title.innerText.split(/\s+[|–—\-·]\s+/)[0].trim()
-		console.log(bookmarks)
-        displayBookmarks(bookmarks)
-        run(`global.bookmarks = ${JSON.stringify(bookmarks)}`)
-		console.log(bookmarks)
-    }
-	function displayBookmarks(bookmarks) {
-		let t = ""
-		for (let [url, title] of Object.entries(bookmarks)) {
-			t += `<a class="bookmark" onclick='parseUrlInput(${JSON.stringify(url)})'>${title}</a>`
-        }
-		document.getElementById("bookmarkedPages").innerHTML = t
-    }
-	async function checkForRemoveBookmark() {
-		let bookmarks = await getBookmarks()
-		if (bookmarks[urlInput.value]) {
-			document.getElementById("bookmarkPage").innerText = "Remove Bookmark"
-			document.getElementById("bookmarkPage").onclick = removeBookmark
-		}
-		else {
-			document.getElementById("bookmarkPage").innerText = "Bookmark Page"
-			document.getElementById("bookmarkPage").onclick = addBookmark
-		}
-    }
-	async function removeBookmark() {
-		let bookmarks = await getBookmarks()
-		delete bookmarks[urlInput.value]
-		displayBookmarks(bookmarks)
-		run(`global.bookmarks = ${JSON.stringify(bookmarks)}`)
-        checkForRemoveBookmark()
-    }
 
 	async function start() {
-		if (await isOnlyWindow() && (await getSettings()).restoreTabsAfterRestart) {
-			void loadTabs()
+		if (new URLSearchParams(location.search).get("restoreTabs") === "true") {
+			await loadTabs()
 		}
 		else {
-			void newTab("mesh://sync")
+			await newTab("mesh://sync")
 		}
 		displayBookmarks(await getBookmarks())
     }
-	start()
+	let startup = start()
     document.getElementById("newTabBtn").addEventListener("click", () => {
 		newTab()
 	})
@@ -598,164 +236,11 @@
 		}
 	})
 
-    async function updateUrl(u) {
-		if (!u) {return}
-		checkForRemoveBookmark()
-        let url = new URL(u)
-        if (url.protocol === "file:" && url.pathname.endsWith(".html") && url.pathname.includes("mainPage/")) {
-            let name = url.pathname.match(/mainPage\/([^/]+)\.html$/)[1]
-            let params = u.split(".html?")[1]
-            if (!params) {
-				urlInput.value = `mesh://${name}`
-            }
-			else {
-				name = `mesh://${name}?${params}`
-				urlInput.value = name
-            }
-            return
-        }
-		if (activeTab.mesh) {
-			if (activeTab.meshDomain) {
-				let meshUrl = new URL(activeTab.meshDomain)
-                let endpointUrl = new URL(u)
-                let basePath = new URL(activeTab.meshEndpoint).pathname.replace(/\/$/, "")
-				let endpointPath = endpointUrl.pathname
-
-				meshUrl.pathname = endpointPath.startsWith(basePath + "/")
-                    ? endpointPath.slice(basePath.length)
-                    : endpointPath === basePath ? "/" : endpointPath
-				meshUrl.search = endpointUrl.search
-				meshUrl.hash = endpointUrl.hash
-
-				urlInput.value = meshUrl.href
-            }
-			else {
-				urlInput.value = await get(`global.endpointToDomain(${JSON.stringify(u)})`)
-            }
-			// if (activeTab.webview.src !== u) {
-			// 	activeTab.webview.src = u
-			// }
-        }
-		else {
-			if (await get(`global.endpointToDomain(${JSON.stringify(u)})`) !== activeTab.meshDomain) {
-				activeTab.mesh = false
-            }
-			urlInput.value = u
-        }
-
-		if (isMeshUrl(urlInput.value)) {
-            let d = urlInput.value
-            d = d.replaceAll("https://", "").replaceAll("http://", "")
-            d = d.split("/")[0]
-        }
-    }
-    urlInput.addEventListener("keydown", async (event) => {
-        if (event.key === "Enter") {
-            void parseUrlInput(urlInput.value.trim())
-        }
-    })
-
-    async function parseUrlInput(url) {
-		async function setSrc(domain) {
-			let targetUrl = new URL(domain)
-            let isOnion = targetUrl.hostname.endsWith(".onion")
-            if (isOnion && !activeTab.useTor) {
-				let exists = await ipcRenderer.invoke("tor:setup")
-                if (!exists) {
-					setMainPageUrl("usesTor")
-                    return
-                }
-				let oldTab = activeTab
-				await newTab(domain, true)
-				activeTab.mesh = oldTab.mesh
-				activeTab.meshDomain = oldTab.meshDomain
-				activeTab.meshEndpoint = oldTab.meshEndpoint
-				activeTab.url = oldTab.url
-				await deleteTab(oldTab)
-				await updateUrl(activeTab.webview.getURL())
-                selectTab(activeTab)
-				return
-            }
-			if ((await getSettings()).blockHTTP && domain.startsWith("http://") && !isOnion) {
-				setMainPageUrl("endpointBlocked")
-                return
-            }
-			page.src = domain
-        }
-		activeTab.mesh = isMeshUrl(url)
-        activeTab.url = url
-        if (url.startsWith("file://")) {
-			page.src = url
-            return
-        }
-        if (url.startsWith("mesh://")) {
-            setMainPageUrl(url.slice(7))
-            return
-        }
-
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            url = "https://" + url
-        }
-
-        if (isMeshUrl(url)) {
-			activeTab.meshDomain = url
-            let [domain, warning, key] = await get(`global.domainToEndpoint(${JSON.stringify(url)}, true)`)
-			if (domain === undefined) {
-				setMainPageUrl(`error?name=${encodeURIComponent(url)}&reason=NO_ENDPOINT`)
-			}
-            if (warning) {
-				setMainPageUrl(`domainChanged?name=${encodeURIComponent(domain)}&url=${encodeURIComponent(url)}&key=${encodeURIComponent(key)}`)
-                return
-            }
-			if (domain.endsWith("/")) {domain = domain.slice(0, domain.length-1)}
-            if (domain === url) {
-				setMainPageUrl(`notFound?name=${domain}`)
-            }
-			else if (domain.startsWith("mesh://")) {
-				setMainPageUrl(domain.slice(7))
-            }
-			else {
-                let meshPath = new URL(url).pathname
-                let baseEndpoint = new URL(domain)
-                if (meshPath !== "/" && baseEndpoint.pathname.endsWith(meshPath)) {
-					baseEndpoint.pathname = baseEndpoint.pathname.slice(0, -meshPath.length) || "/"
-                }
-				activeTab.meshEndpoint = baseEndpoint.href
-				await setSrc(domain)
-            }
-        }
-        else if (url.includes(".") && !url.includes(" ")) {
-			await setSrc(url)
-        }
-        else if (url === "https://") {
-            setMainPageUrl("search")
-        }
-        else {
-			await parseUrlInput(`${(await getSettings()).searchEngine}q=${encodeURIComponent(url.slice(8))}`)
-        }
-    }
-
-    function setMainPageUrl(url) {
-        let [pageName, query] = url.split("?")
-        let path = `./mainPage/${pageName}.html`
-
-        if (query) {path += "?" + query}
-
-        page.src = new URL(path, window.location.href).href
-    }
-
-    function isMeshUrl(url) {
-        try {
-            url = url.includes("://")
-                ? new URL(url)
-                : new URL("https://" + url)
-
-            return url.hostname.endsWith(".mesh")
-        }
-        catch {
-            return false
-        }
-    }
+	urlInput.addEventListener("keydown", async (event) => {
+		if (event.key === "Enter") {
+			void parseUrlInput(urlInput.value.trim())
+		}
+	})
 
 	let connection = false
 	setInterval(async () => {
@@ -770,9 +255,13 @@
 			document.getElementById("connection").innerText = ""
         }
     }, 1500)
+
     setInterval(() => {
 		saveTabs()
     }, 5000)
+	window.addEventListener("beforeunload", () => {
+		saveTabs()
+	})
 
 </script>
 </body>
