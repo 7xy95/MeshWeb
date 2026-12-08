@@ -1,4 +1,5 @@
 const {get, post} = require("./requests")
+const logs = require("../nodeLogs.js")
 
 let checking = false
 let prefixIndex = 0
@@ -84,6 +85,7 @@ async function checkAllNodes(once=false) {
 			if (localHash?.hash && otherHash?.hash) {
 				if (localHash.hash === otherHash.hash) {
 					require("../sync.js").updateLastSync()
+					logs.addInfo("sync")
 				}
 				else {
 					if (global.domains.length < 4096) {

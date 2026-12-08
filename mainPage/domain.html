@@ -281,25 +281,30 @@
 		}
     }
 
-	document.getElementById("seed").addEventListener("input", async () => {
+	async function seedChange() {
 		let input = document.getElementById("seed").value.trim()
-        let pubKey = await get(`global.getPubKey(${JSON.stringify(input)})`)
+		let pubKey = await get(`global.getPubKey(${JSON.stringify(input)})`)
 		let currentKey = (await get('global.domains')).find(item => item[0] === name)[1]
-        if (pubKey === currentKey) {
+		if (pubKey === currentKey) {
 			document.getElementById("changeStatus").innerHTML = `
 			    <span style="color: green">Seed matches current registration</span>
 			`
-        }
+		}
 		else {
 			document.getElementById("changeStatus").innerHTML = `
 			    <span style="color: red">Seed does not match current registration</span>
 			`
-        }
+		}
+    }
+
+	document.getElementById("seed").addEventListener("input", () => {
+		seedChange()
     })
     setInterval(async () => {
 		if (name === (await get('global.getData()')).domain) {
 			document.getElementById("mineBtn").innerText = "Stop Mining"
             lookupDomain(name)
+
         }
 		else {
 			document.getElementById("mineBtn").innerText = "Start Mining"

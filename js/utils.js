@@ -1,5 +1,6 @@
-const verify = require("./verify.js")
+const verify = require("./validation.js")
 const storage = require("./storage.js")
+const logs = require("./nodeLogs.js")
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms))
@@ -17,12 +18,14 @@ function newDomain(domain, maxSequenceGap=65536n) {
                 verify.verifyDomain(domain, true, index, maxSequenceGap)
             ) {
                 global.domains[index] = domain
+                logs.addInfo("change", domain)
                 return true
             }
         }
         else {
             if (verify.verifyDomain(domain, true, index, maxSequenceGap)) {
                 global.domains[index] = domain
+                logs.addInfo("register", domain)
                 return true
             }
         }
@@ -30,6 +33,7 @@ function newDomain(domain, maxSequenceGap=65536n) {
     else {
         if (verify.verifyDomain(domain, false, null, maxSequenceGap)) {
             global.domains.push(domain)
+            logs.addInfo("register", domain)
             return true
         }
     }

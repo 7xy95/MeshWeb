@@ -8,7 +8,7 @@ const network = require("./js/networking.js")
 const storage = require("./js/storage.js")
 const sync = require("./js/sync.js")
 require("./js/utils.js")
-require("./js/new.js")
+require("./js/registration.js")
 require("./js/mining.js")
 
 global.initialNodes = ["https://node.meshweb.org/"]

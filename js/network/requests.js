@@ -1,4 +1,4 @@
-const direct = require("../direct")
+const direct = require("../quic")
 
 async function get(nodeUrl, request, timeout=3, giveStatus=false) {
 	if (typeof nodeUrl !== "string") {return null}

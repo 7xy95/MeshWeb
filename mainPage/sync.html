@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Network Sync Progress</title>
+    <title>Network Data</title>
     <link rel="icon" href="../assets/icon.png">
     <link rel="stylesheet" href="../main.css">
     <style>
@@ -25,7 +25,8 @@
             This device is currently ${(connected && nodeCount !== 0) ? "connected" : "establishing a connection"} to the network<br>
             Total known domain count: ${domainCount}<br>
             Last sync ${time < 256 ? `${time}s` : "Too long"} ago<br><br>
-            <a href="search.html">Go back to New Tab</a>
+            Recent network data:<br>
+            ${await getNetworkData()}
         `
     }
 	async function getConnectivity() {
@@ -43,6 +44,17 @@
 		await getDomainCount()
 		await getConnectivity()
 		void setData()
+    }
+	async function getNetworkData() {
+		let result = ""
+
+		let info = await window.mesh.get("require('./js/nodeLogs.js').getInfo()")
+        console.log(info)
+        for (let entry of info) {
+			result += `&emsp;${Math.floor((Date.now() - entry[0])/1000)}s ago: <span style=
+            "position: absolute; left: 300px">${entry[1]}</span><br>`
+        }
+		return result
     }
 	load()
 	setInterval(() => {

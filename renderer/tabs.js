@@ -196,8 +196,7 @@ async function deleteTab(tab) {
 	tabs.splice(index, 1)
 
 	if (tabs.length === 0) {
-		if (await isOnlyWindow()) {void newTab()}
-		else {closeWindow()}
+		closeWindow()
 		return
 	}
 

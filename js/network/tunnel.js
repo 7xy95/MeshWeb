@@ -1,7 +1,7 @@
 const {spawn} = require("node:child_process")
 const {app} = require("electron")
 const path = require("path")
-const direct = require("../direct.js")
+const direct = require("../quic.js")
 const {get} = require("./requests.js")
 const {requestHandler} = require("./routes.js")
 const {getNodes, shareUrl, checkAllNodes} = require("./peers.js")
