@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Mesh Web v2.1.2</title>
+    <title>Mesh Web v2.1.3</title>
     <link rel="stylesheet" href="main.css">
     <style>
         input:focus {
-            background-color: #1c1c1c;
+            background-color: var(--background);
         }
         .link {
             cursor: pointer;
-            color: dodgerblue;
+            color: var(--accent);
         }
         .topArrow {
-            background-color: #2c2c2c;
-            color: #dfe6ed;
+            background-color: var(--surface);
+            color: var(--text);
             border: none;
             margin: 8px;
             font-size: 20px;
@@ -29,7 +29,7 @@
 
             width: 100%;
             height: 42px;
-            background-color: #1c1c1c;
+            background-color: var(--background);
 
             display: flex;
             align-items: center;
@@ -39,8 +39,8 @@
         }
         .tab {
             width: min(20%, 245px);
-            background-color: #2c2c2c;
-            color: #dfe6ed;
+            background-color: var(--surface);
+            color: var(--text);
             height: 32px;
 
             display: flex;
@@ -53,7 +53,7 @@
             min-width: 0;
             border-radius: 8px 8px 0 0;
 
-            font-family: Arial;
+            font-family: var(--font);
             font-size: 12px;
         }
         .tab p {
@@ -78,16 +78,16 @@
             border: none;
             border-radius: 50%;
 
-            color: #dfe6ed;
+            color: var(--text);
             font-size: 18px;
 
             cursor: pointer;
         }
         .tab:hover {
-            background-color: #353535;
+            background-color: var(--hover);
         }
         .tab.active {
-            background-color: #3b3b3b;
+            background-color: var(--active);
         }
         .tabIcon {
             width: 16px;
@@ -120,15 +120,15 @@
             right: 16px;
             top: 49px;
             margin: 0;
-            color: orangered;
-            font-family: Arial;
+            color: var(--error);
+            font-family: var(--font);
             line-height: 24px;
         }
         #domainInfo {
             position: relative;
             left: 4px;
 
-            color: #dfe6ed;
+            color: var(--text);
             font-size: 16px;
             display: flex;
             text-decoration: none;
@@ -138,10 +138,10 @@
         #infoPopup {
             position: fixed;
             margin: 0;
-            background: #3b3b3b;
-            border: 1px solid #444;
+            background: var(--active);
+            border: 1px solid var(--border);
             border-radius: 10px;
-            color: white;
+            color: var(--text);
         }
         #popupInfoText {
             margin: 8px;
@@ -160,6 +160,11 @@
             margin: 5px;
             border-radius: 4px;
         }
+        #reload {
+            position: relative;
+            top: 1px;
+            font-size: 24px;
+        }
     </style>
 </head>
 <body>
@@ -170,6 +175,7 @@
     <div class="normalSearch">
         <button id="back" class="topArrow">←</button>
         <button id="forward" class="topArrow">→</button>
+        <button id="reload" class="topArrow">⟳</button>
         <input id="urlInput">
         <a id="domainInfo" onclick="updateInfo()">ⓘ</a>
         <div id="infoPopup" popover>
@@ -235,6 +241,9 @@
 			page.goForward()
 		}
 	})
+	document.getElementById("reload").addEventListener("click", () => {
+		page.reload()
+	})
 
 	urlInput.addEventListener("keydown", async (event) => {
 		if (event.key === "Enter") {
@@ -264,5 +273,6 @@
 	})
 
 </script>
+<script src="color.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const logs = require("./nodeLogs.js")
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms))
 }
-function newDomain(domain, maxSequenceGap=65536n) {
+function newDomain(domain, maxSequenceGap=65536n, log=true) {
     if (domain.length !== 6) {return false}
     let index = global.domains.findIndex(item => item[0] === domain[0])
 
@@ -15,25 +15,25 @@ function newDomain(domain, maxSequenceGap=65536n) {
         if (oDomain[1] === domain[1]) {
             if (
                 BigInt(domain[4]) > BigInt(oDomain[4]) &&
-                verify.verifyDomain(domain, true, index, maxSequenceGap)
+                verify.verifyDomain(domain, true, index)
             ) {
                 global.domains[index] = domain
-                logs.addInfo("change", domain)
+                if (log) {logs.addInfo("change", domain)}
                 return true
             }
         }
         else {
-            if (verify.verifyDomain(domain, true, index, maxSequenceGap)) {
+            if (verify.verifyDomain(domain, true, index)) {
                 global.domains[index] = domain
-                logs.addInfo("register", domain)
+                if (log) {logs.addInfo("register", domain)}
                 return true
             }
         }
     }
     else {
-        if (verify.verifyDomain(domain, false, null, maxSequenceGap)) {
+        if (verify.verifyDomain(domain, false, null)) {
             global.domains.push(domain)
-            logs.addInfo("register", domain)
+            if (log) {logs.addInfo("register", domain)}
             return true
         }
     }

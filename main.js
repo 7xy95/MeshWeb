@@ -24,7 +24,7 @@ const storage = require("./js/storage.js")
 const network = require("./js/networking.js")
 
 global.settings = storage.getSettings()
-nativeTheme.themeSource = "dark"
+nativeTheme.themeSource = global.settings.theme.background === "#1c1c1c" ? "dark" : "light"
 
 let win = null
 let reloading = false
@@ -116,6 +116,10 @@ function createWindow() {
 
     win.webContents.on("did-attach-webview", (event, webContents) => {
         webContents.setVisualZoomLevelLimits(1, 5)
+        webContents.on("did-finish-load", () => {
+            webContents.setVisualZoomLevelLimits(1, 5)
+        })
+
         webContents.on("before-input-event", (event, input) => {
             if (BrowserWindow.getFocusedWindow() !== win) {return}
             if ((input.control || input.meta) && ["r", "w", "q", "t"].includes(input.key.toLowerCase())) {

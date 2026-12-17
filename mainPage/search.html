@@ -7,10 +7,10 @@
     <link rel="stylesheet" href="../main.css">
     <style>
         body {
-            font-family: system-ui;
+            font-family: var(--font);
         }
         input::placeholder {
-            color: #a5abb1;
+            color: var(--text);
         }
         .title {
             font-size: 46px;
@@ -21,7 +21,7 @@
         .mainSearch {
             width: 100%;
             height: 35px;
-            color: #dfe6ed;
+            color: var(--text);
             flex-shrink: 0;
             box-sizing: border-box;
         }
@@ -33,7 +33,7 @@
             align-items: center;
         }
         a {
-            color: dodgerblue;
+            color: var(--accent);
             text-decoration: underline;
             cursor: pointer;
         }
@@ -61,7 +61,7 @@
             margin: 0;
         }
         .linkToText {
-            color: #dfe6ed;
+            color: var(--text);
             text-decoration: none;
         }
 
@@ -75,7 +75,7 @@
         #suggestions button {
             width: 100%;
             border: none;
-            background: #2c2c2c none;
+            background: var(--surface) none;
             color: inherit;
             font: inherit;
             text-align: left;
@@ -96,17 +96,18 @@
     <div class="bottomInfo">
         <a class="linkToText" href="domain.html">Register domain</a>
         <a class="linkToText" href="mining.html" style="margin-left: 32px">Manage mining</a>
+        <a class="linkToText" href="sync.html" style="margin-left: 32px">Status</a>
 <!--        <a class="linkToText" href="howDomainsWork.html" style="margin-left: 32px">How domains work</a>-->
         <a class="linkToText" onclick="setUrl('docs.mesh')" style="margin-left: 32px">Documentation</a>
     </div>
-    <div class="version">
+    <div class="version" style="color: var(--accent)">
         <a class="linkToText" href="settings.html">Settings</a>
         <p id="version"></p>
     </div>
 </div>
 </body>
 <script>
-    const VERSION = "v2.1.2"
+    const VERSION = "v2.1.3"
     document.getElementById("version").innerText = VERSION
 
     async function setUrl(url) {
@@ -214,12 +215,20 @@
 			let currentVersionValue = getVersionValue(VERSION)
 			if (newVersionValue > currentVersionValue) {
                 let v = document.getElementById("version")
-                v.style.color = "dodgerblue"
                 v.style.textDecoration = "underline"
-                v.style.cursor = "click"
-                v.innerHTML = `<a href="https://github.com/7xy95/MeshWeb/releases">${version} available!</a>`
+                v.style.cursor = "pointer"
+                v.innerHTML = `<a onclick="tryUpdate()">${version} available!</a>`
 			}
 		}
     }
+	async function tryUpdate() {
+		let status
+		try {
+			status = await get('update()')
+        }
+        catch {status = false}
+        if (!status) {window.location.href = "https://github.com/7xy95/MeshWeb/releases"}
+    }s
 </script>
+<script src="../color.js"></script>
 </html>

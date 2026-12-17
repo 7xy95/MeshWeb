@@ -20,7 +20,12 @@ async function sync(start=[""], useSaved=true) {
         let domainData = await getDomains(node, start)
         if (domainData[0]) {
             for (let domain of domainData[1]) {
-                global.newDomain(domain)
+                if (lastSync === 0) {
+                    global.newDomain(domain, 65536n, false)
+                }
+                else {
+                    global.newDomain(domain)
+                }
             }
             return [true, []]
         }
@@ -42,7 +47,6 @@ async function sync(start=[""], useSaved=true) {
         return
     }
 
-    lastSync = Date.now()
     let left = start
     let fails = 0
     while (left.length !== 0) {
@@ -62,6 +66,7 @@ async function sync(start=[""], useSaved=true) {
     }
     if (useSaved) {storage.saveDomains()}
     logs.addInfo("sync")
+    lastSync = Date.now()
 }
 function getLastSync() {
     return lastSync

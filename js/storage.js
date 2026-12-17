@@ -1,5 +1,4 @@
 const path = require("path")
-// const optimise = require("optimise.js")
 const fs = require("fs")
 
 const dataDir = process.env.userPath
@@ -95,13 +94,32 @@ function getSettings() {
 		"allowMicrophone": false,
 		"allowLocation": false,
 		"allowNotification": false,
-		"domainOwnerChangedWarning": true//todo
+		"domainOwnerChangedWarning": true,
+		"alwaysUseTor": false,
+		"theme": {
+			background: "#1c1c1c",
+			surface: "#2c2c2c",
+			hover: "#353535",
+			active: "#3b3b3b",
+			border: "#444444",
+			text: "#dfe6ed",
+			accent: "#1e90ff",
+			success: "#008000",
+			error: "#ff0000"
+		}
 	}
 	try {
 		if (!fs.existsSync(settings)) {
 			fs.writeFileSync(settings, JSON.stringify(defaultSettings))
 		}
-		return JSON.parse(fs.readFileSync(settings, "utf-8"))
+		let s = JSON.parse(fs.readFileSync(settings, "utf-8"))
+		if (!s.theme) {
+			s.theme = defaultSettings.theme
+		}
+		if (!s.alwaysUseTor) {
+			s.alwaysUseTor = defaultSettings.alwaysUseTor
+		}
+		return s
 	}
 	catch {
 		return defaultSettings

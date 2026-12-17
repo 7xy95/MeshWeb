@@ -1,10 +1,17 @@
 async function newTab(url = "mesh://search", useTor = false) {
+	if (await get('global.settings.alwaysUseTor')) {useTor = true}
+	console.log(await get('global.settings.alwaysUseTor'))
 	let webview = document.createElement("webview")
 	webview.className = "page"
 	webview.setAttribute("preload", "./webview.js")
 	webview.setAttribute("allowpopups", "")
 	webview.setAttribute("webpreferences", "disableDialogs=no")
-	if (useTor) {webview.setAttribute("partition", "tor")}
+	if (useTor) {
+		webview.setAttribute("partition", "tor")
+		let exists = await ipcRenderer.invoke("tor:setup")
+		if (!exists) {return}
+	}
+
 	document.getElementById("pages").appendChild(webview)
 
 	let icon = document.createElement("img")
@@ -146,31 +153,11 @@ async function newTab(url = "mesh://search", useTor = false) {
 			tab.webview.focus()
 		}
 
-		void webview.executeJavaScript(`
-                window.prompt = function(message, defaultValue = "") {
-                    if (defaultValue !== "") {
-                        return defaultValue
-                    }
-                    return null
-                }
-                true
-            `)
-
-		let wantsDark = await webview.executeJavaScript(`
-                (() => {
-                    let style = getComputedStyle(document.documentElement)
-                    let meta = document.querySelector('meta[name="color-scheme"]')
-
-                    return style.colorScheme.includes("dark") ||
-                           meta?.content.includes("dark") ||
-                           false
-                })()`)
-		if (wantsDark) {
-			void webview.insertCSS(`html, body {background-color: #0d1116;}`)
-		}
-		else {
-			void webview.insertCSS(`html, body {background-color: white;}`)
-		}
+		webview.insertCSS(`
+			html {
+				background-color: Canvas;
+			}
+		`)
 	})
 }
 function selectTab(tab) {

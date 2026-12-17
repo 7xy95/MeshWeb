@@ -1,26 +1,39 @@
+:root {
+    --background: #1c1c1c;
+    --surface: #2c2c2c;
+    --hover: #353535;
+    --active: #3b3b3b;
+    --border: #444444;
+    --text: #dfe6ed;
+    --accent: #1e90ff;
+    --success: #008000;
+    --error: #ff0000;
 
+    --font: system-ui;
+    --searchFont: monospace;
+}
 body {
     margin: 0;
     height: 100vh;
     display: flex;
     flex-direction: column;
-    background-color: #1c1c1c;
+    background-color: var(--background);
     font-variant-numeric: tabular-nums;
-    color: #dfe6ed;
+    color: var(--text);
     font-family: system-ui;
 }
 p {
-    color: #dfe6ed;
+    color: var(--text);
 }
 pre {
-    color: #dfe6ed;
+    color: var(--text);
 }
 input {
-    background-color: #3b3b3b;
-    color: #dfe6ed;
+    background-color: var(--active);
+    color: var(--text);
     border: none;
     padding: 4px 7px;
-    font-family: monospace;
+    font-family: var(--searchFont);
     height: 20px;
 }
 .mainPanel {
@@ -28,15 +41,15 @@ input {
     height: 100vh;
     display: flex;
     flex-direction: column;
-    font-family: monospace;
+    font-family: var(--searchFont);
 }
 .panel p {
     margin: 8px 0;
 }
 .btn {
     margin-top: 30px;
-    background-color:#3b3b3b;
-    color: #d6d7e1;
+    background-color: var(--active);
+    color: var(--text);
     border: none;
     padding: 8px 18px;
     border-radius: 2px;
@@ -45,20 +58,20 @@ input {
     transition: 0.2s;
 }
 .btn:hover {
-    background-color: #2c2c2c;
+    background-color: var(--surface);
     transform: scale(1.025);
 }
 .input {
-    background-color: #3b3b3b;
-    color: #dfe6ed;
+    background-color: var(--active);
+    color: var(--text);
     border: none;
     padding: 4px 7px;
 }
 .input::placeholder {
-    color: #dfe6ed;
+    color: var(--text);
 }
 input:focus {
-    background-color: #2c2c2c;
+    background-color: var(--surface);
     outline: none;
     border: none;
 }
@@ -69,7 +82,7 @@ input:focus {
     justify-content: center;
     flex: none;
     align-items: flex-start;
-    background-color: #2c2c2c;
+    background-color: var(--surface);
     position: relative;
 }
 .normalSearch {

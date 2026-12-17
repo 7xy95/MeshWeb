@@ -20,20 +20,27 @@
             flex-direction: row;
             align-items: center;
         }
-        .param input {
+        .param input, select {
             position: absolute;
             left: 350px;
         }
         body {
-            font-family: system-ui;
+            font-family: var(--font);
             padding: 86px;
-            background-color: #1c1c1c;
+            background-color: var(--background);
             min-height: 100vh;
             height: auto;
         }
         input {
             width: 300px;
             margin-left: 16px;
+        }
+        select {
+            margin-left: 16px;
+            background-color: var(--active);
+            color: var(--text);
+            border: none;
+            padding: 4px 7px;
         }
         .checkbox {
             appearance: none;
@@ -42,16 +49,22 @@
             border: none;
             outline: none;
             box-shadow: none;
-            background-color: #dfe6ed;
+            background-color: var(--text);
         }
         .checkbox:checked {
             appearance: auto;
         }
         .checkbox:not(:checked) {
-            background-color: #dfe6ed;
+            background-color: var(--text);
         }
         .btn {
             margin-top: 0;
+        }
+
+        #themeChanged {
+            color: var(--error);
+            height: 0;
+            margin: 0;
         }
     </style>
 </head>
@@ -62,6 +75,14 @@
         <p>Search engine:</p>
         <input id="searchEngine" oninput="onInputChange('searchEngine')">
     </div>
+    <div class="param">
+        <p>Theme:</p>
+        <select id="theme">
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+        </select>
+    </div>
+    <p id="themeChanged"></p>
     <div class="param">
         <p>Restore tabs after restart:</p>
         <input type="checkbox" class="checkbox" id="restoreTabsAfterRestart" oninput="onTick(this.id)">
@@ -88,6 +109,10 @@
         <input type="checkbox" class="checkbox" id="blockHTTP" oninput="onTick(this.id)">
     </div>
     <div class="param">
+        <p>Always use Tor:</p>
+        <input type="checkbox" class="checkbox" id="alwaysUseTor" oninput="onTick(this.id)">
+    </div>
+    <div class="param">
         <p>Domain owner changed warning:</p>
         <input type="checkbox" class="checkbox" id="domainOwnerChangedWarning" oninput="onTick(this.id)">
     </div>
@@ -100,8 +125,10 @@
         <input type="checkbox" class="checkbox" id="clearDataOnExit" oninput="onTick(this.id)">
     </div>
     <div class="param">
-        <button class="btn" onclick="run(`require('electron').session.defaultSession.clearData();
-        require('electron').session.fromPartition('tor').clearCache()`)">Clear Data</button>
+        <button class="btn" onclick="run(`
+        require('electron').session.defaultSession.clearData();
+        require('electron').session.fromPartition('tor').clearCache()`
+        )">Clear Data</button>
     </div>
 
     <p class="subtitle">Website Permissions</p>
@@ -122,7 +149,17 @@
         <input type="checkbox" class="checkbox" id="allowNotifications" oninput="onTick(this.id)">
     </div>
 </body>
+<script src="../color.js"></script>
 <script>
+	let theme = document.getElementById("theme")
+	theme.addEventListener("change", () => {
+		console.log(theme.value)
+        theme.value === "light" ? setLightTheme() : setDefaultTheme()
+        document.getElementById("themeChanged").innerText = "Restart web browser for changes to fully take place."
+        document.getElementById("themeChanged").style.marginBottom = "16px"
+        run('storage.saveSettings()')
+    })
+
 	let settings = null
 	async function getSettings() {
 		settings = await window.mesh.get('global.settings')
@@ -150,6 +187,7 @@
 		document.getElementById("encryptDNS").checked = settings.encryptDNS
 		document.getElementById("blockAds").checked = settings.blockAds
 		document.getElementById("blockHTTP").checked = settings.blockHTTP
+		document.getElementById("alwaysUseTor").checked = settings.alwaysUseTor
 		document.getElementById("clearHistoryOnExit").checked = settings.clearHistoryOnExit
 		document.getElementById("clearDataOnExit").checked = settings.clearDataOnExit
 		document.getElementById("restoreTabsAfterRestart").checked = settings.restoreTabsAfterRestart
@@ -158,7 +196,9 @@
 		document.getElementById("allowLocation").checked = settings.allowLocation
 		document.getElementById("allowNotifications").checked = settings.allowNotification
 		document.getElementById("domainOwnerChangedWarning").checked = settings.domainOwnerChangedWarning
+        theme.value = settings.theme.background === "#1c1c1c" ? "dark" : "light"
     }
+
 	init()
 </script>
 </html>

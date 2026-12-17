@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../main.css">
     <style>
         a {
-            color: dodgerblue;
+            color: var(--accent);
         }
     </style>
 </head>
@@ -24,6 +24,7 @@
             <div style="font-size: 32px">Network Status</div><br>
             This device is currently ${(connected && nodeCount !== 0) ? "connected" : "establishing a connection"} to the network<br>
             Total known domain count: ${domainCount}<br>
+            Total known nodes: ${nodeCount}<br>
             Last sync ${time < 256 ? `${time}s` : "Too long"} ago<br><br>
             Recent network data:<br>
             ${await getNetworkData()}
@@ -61,4 +62,5 @@
 		void load()
 	}, 500)
 </script>
+<script src="../color.js"></script>
 </html>
