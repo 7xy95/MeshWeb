@@ -74,14 +74,39 @@ async function windows() {
 	fs.mkdirSync(extracted)
 	execFileSync("tar.exe", ["-xf", zipPath, "-C", extracted])
 
-	let newApp = path.join(extracted, "Mesh.Web-win32-x64")
-	if (fs.existsSync(path.join(extracted, exeName))) {
-		newApp = extracted
+	let newApp = extracted
+	if (!fs.existsSync(path.join(newApp, exeName))) {
+		for (let folder of fs.readdirSync(extracted)) {
+			let candidate = path.join(extracted, folder)
+
+			if (fs.existsSync(path.join(candidate, exeName))) {
+				newApp = candidate
+				break
+			}
+		}
 	}
 	if (!fs.existsSync(path.join(newApp, exeName))) {return false}
 
-	let installer = spawn("powershell.exe", ["-NoProfile", "-Command", `
-        $ErrorActionPreference = "Stop"
+	let commands = `
+    $ErrorActionPreference = "Stop"
+    Write-Host "Installer started"
+
+    function moveWithRetry($source, $destination) {
+        for ($i = 0; $i -lt 30; $i++) {
+            try {
+                Move-Item -LiteralPath $source -Destination $destination -ErrorAction Stop
+                return
+            }
+            catch {
+                Write-Host $_.Exception.Message -ForegroundColor Yellow
+                if ($i -eq 29) { throw }
+                Start-Sleep -Seconds 1
+            }
+        }
+    }
+
+    try {
+        Write-Host "Waiting for Mesh Web to exit"
 
         $process = Get-Process -Id $env:meshPid -ErrorAction SilentlyContinue
 
@@ -89,21 +114,39 @@ async function windows() {
             Wait-Process -InputObject $process -Timeout 60
         }
 
-        Move-Item -LiteralPath $env:meshApp -Destination $env:meshPrior
+        Write-Host "Moving original application"
+        moveWithRetry $env:meshApp $env:meshPrior
 
         try {
-            Move-Item -LiteralPath $env:meshNew -Destination $env:meshApp
+            Write-Host "Installing new application"
+            moveWithRetry $env:meshNew $env:meshApp
         }
         catch {
-            Move-Item -LiteralPath $env:meshPrior -Destination $env:meshApp
+            Write-Host "Restoring original application"
+            moveWithRetry $env:meshPrior $env:meshApp
             throw
         }
 
+        Write-Host "Launching Mesh Web"
         Start-Process -FilePath $env:meshExe -WorkingDirectory $env:meshApp
-    `], {
-		detached: true,
+
+        Write-Host "Update completed" -ForegroundColor Green
+    }
+    catch {
+        Write-Host $_ -ForegroundColor Red
+    }
+`
+
+	let encoded = Buffer.from(commands, "utf16le").toString("base64")
+
+	execFileSync("cmd.exe", [
+		"/d",
+		"/c",
+		`start "Mesh Web Updater" powershell.exe -NoProfile -EncodedCommand ${encoded}`
+	], {
+		windowsVerbatimArguments: true,
+		windowsHide: false,
 		stdio: "ignore",
-		windowsHide: true,
 		cwd: directory,
 		env: {
 			...process.env,
@@ -115,9 +158,6 @@ async function windows() {
 		}
 	})
 
-	await once(installer, "spawn")
-
-	installer.unref()
 	app.quit()
 	return true
 }
