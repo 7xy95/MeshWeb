@@ -1,4 +1,3 @@
-
 const path = require("path");
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { FuseV1Options, FuseVersion } = require("@electron/fuses");
@@ -58,7 +57,7 @@ module.exports = {
   ],
   hooks: {
     postPackage: async (forgeConfig, options) => {
-      if (process.platform !== "darwin") return;
+      if (options.platform !== "darwin") return;
 
       for (let outputPath of options.outputPaths) {
         let helperPath = path.join(
@@ -70,7 +69,7 @@ module.exports = {
             "node_modules",
             "node-pty",
             "prebuilds",
-            process.arch === "arm64" ? "darwin-arm64" : "darwin-x64",
+            options.arch === "arm64" ? "darwin-arm64" : "darwin-x64",
             "spawn-helper"
         );
 

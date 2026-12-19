@@ -224,11 +224,12 @@
 	async function tryUpdate() {
 		let status
 		try {
-			status = await get('update()')
+			status = await get('require("./js/update.js").update()')
+            console.log(status)
         }
         catch {status = false}
         if (!status) {window.location.href = "https://github.com/7xy95/MeshWeb/releases"}
-    }s
+    }
 </script>
 <script src="../color.js"></script>
 </html>

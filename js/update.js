@@ -13,7 +13,7 @@ async function download(parent = os.tmpdir()) {
 	let release = await response.json()
 	let version = release.tag_name.replace(/^v/, "")
 
-	let name = `Mesh.Web-darwin-${process.arch}-${version}.zip`
+	let name = `Mesh.Web-${process.platform}-${process.arch}-${version}.zip`
 	let asset = release.assets.find(asset => asset.name === name)
 	if (!asset) {return false}
 
@@ -28,10 +28,7 @@ async function download(parent = os.tmpdir()) {
 
 }
 
-async function update() {
-	if (process.arch !== "arm64" && process.arch !== "x64") {return false}
-	if (process.platform !== "darwin") {return false}
-
+async function mac() {
 	let appPath = path.resolve(app.getPath("exe"), "../../..")
 	let zipPath = await download(path.dirname(appPath))
 	if (!zipPath) {return false}
@@ -59,6 +56,76 @@ async function update() {
 	installer.unref()
 	app.quit()
 	return true
+}
+async function windows() {
+	let exePath = app.getPath("exe")
+	let appPath = path.dirname(exePath)
+	let exeName = path.basename(exePath)
+
+	if (!/^Mesh[. ]Web(?:-win32-x64)?(?:-[\d.]+)?$/i.test(path.basename(appPath))) {return false}
+
+	let zipPath = await download(path.dirname(appPath))
+	if (!zipPath) {return false}
+
+	let directory = path.dirname(zipPath)
+	let extracted = path.join(directory, "extracted")
+	let priorApp = path.join(directory, "previous")
+
+	fs.mkdirSync(extracted)
+	execFileSync("tar.exe", ["-xf", zipPath, "-C", extracted])
+
+	let newApp = path.join(extracted, "Mesh.Web-win32-x64")
+	if (fs.existsSync(path.join(extracted, exeName))) {
+		newApp = extracted
+	}
+	if (!fs.existsSync(path.join(newApp, exeName))) {return false}
+
+	let installer = spawn("powershell.exe", ["-NoProfile", "-Command", `
+        $ErrorActionPreference = "Stop"
+
+        $process = Get-Process -Id $env:meshPid -ErrorAction SilentlyContinue
+
+        if ($process) {
+            Wait-Process -InputObject $process -Timeout 60
+        }
+
+        Move-Item -LiteralPath $env:meshApp -Destination $env:meshPrior
+
+        try {
+            Move-Item -LiteralPath $env:meshNew -Destination $env:meshApp
+        }
+        catch {
+            Move-Item -LiteralPath $env:meshPrior -Destination $env:meshApp
+            throw
+        }
+
+        Start-Process -FilePath $env:meshExe -WorkingDirectory $env:meshApp
+    `], {
+		detached: true,
+		stdio: "ignore",
+		windowsHide: true,
+		cwd: directory,
+		env: {
+			...process.env,
+			meshPid: String(process.pid),
+			meshApp: appPath,
+			meshPrior: priorApp,
+			meshNew: newApp,
+			meshExe: exePath
+		}
+	})
+
+	await once(installer, "spawn")
+
+	installer.unref()
+	app.quit()
+	return true
+}
+
+async function update() {
+	if ((process.arch === "arm64" || process.arch === "x64") && process.platform === "darwin") {return await mac()}
+	if (process.arch === "x64" && process.platform === "win32") {return await windows()}
+	return false
 }
 
 module.exports = {
